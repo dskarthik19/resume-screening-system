@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}Candidate Dashboard — ResumeAI{% endblock %}
+{% block page_title %}Candidate Dashboard{% endblock %}
+{% block page_subtitle %}Overview of your resume quality, extracted skills, and top ML job recommendations{% endblock %}
+
+{% block content %}
+{% if not active_resume %}
+    <!-- Guided Empty State -->
+    <div class="ui-card p-5 text-center mb-4">
+        <div class="drop-zone-icon mx-auto"><i class="bi bi-cloud-arrow-up-fill"></i></div>
+        <h3 class="fw-bold mb-2">Upload Your First PDF Resume</h3>
+        <p class="text-secondary mx-auto mb-4" style="max-width: 560px;">
+            Start your AI screening to extract technical skills, compute TF-IDF Cosine Similarity job matches,
+            visualize interactive charts, and receive a personalized skill gap roadmap.
+        </p>
+        <a href="{{ url_for('upload_resume') }}" class="btn btn-primary-brand btn-lg px-4">
+            <i class="bi bi-upload me-2"></i>Upload Resume Now
+        </a>
+        {% if samples %}
+        <div class="mt-4 pt-4 border-top">
+            <p class="small text-muted fw-semibold mb-3">Or download a sample resume to test instantly:</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                {% for s in samples %}
+                <a href="{{ url_for('download_sample', filename=s.filename) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-file-earmark-pdf text-danger me-1"></i>{{ s.title }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+{% else %}
+    <!-- Active Resume Switcher -->
+    <div class="ui-card p-3 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="stat-icon bg-primary-subtle text-primary flex-shrink-0">
+                <i class="bi bi-file-earmark-person-fill"></i>
+            </div>
+            <div class="min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <strong class="text-truncate">{{ active_resume.original_filename }}</strong>
+                    <span class="badge bg-primary-subtle text-primary">ML Role: {{ active_resume.predicted_role }} ({{ active_resume.role_confidence }}%)</span>
+                </div>
+                <small class="text-muted">
+                    {{ active_resume.candidate_name }} &bull; {{ active_resume.page_count }} page(s) &bull; {{ active_resume.total_words }} words &bull; Uploaded {{ active_resume.uploaded_at.strftime('%b %d, %Y %H:%M') }}
+                </small>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            {% if sidebar_resumes|length > 1 %}
+            <form method="get" action="{{ url_for('dashboard') }}" class="d-flex align-items-center gap-2">
+                <select name="resume_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Switch active resume">
+                    {% for r in sidebar_resumes %}
+                        <option value="{{ r.id }}" {% if r.id == active_resume.id %}selected{% endif %}>
+                            {{ r.original_filename }} ({{ r.resume_score }}%)
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+            <a href="{{ url_for('analysis', resume_id=active_resume.id) }}" class="btn btn-sm btn-outline-primary">
+                Full Analysis
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="ui-card stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label mb-1">Resumes Uploaded</div>
+                        <div class="stat-value">{{ total_resumes }}</div>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-folder-check"></i></div>
+                </div>
+                <small class="text-muted mt-2 d-block">Stored &amp; analyzed in DB</small>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ui-card stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label mb-1">Extracted Skills</div>
+                        <div class="stat-value">{{ skill_summary.total_skills }}</div>
+                    </div>
+                    <div class="stat-icon bg-info-subtle text-info"><i class="bi bi-cpu"></i></div>
+                </div>
+                <small class="text-muted mt-2 d-block">{{ skill_summary.programming_language_count }} programming language(s)</small>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ui-card stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-label mb-1">Resume Quality</div>
+                        <div class="stat-value">{{ active_resume.resume_score }}<span class="fs-6 text-muted fw-semibold">/100</span></div>
+                    </div>
+                    <div class="stat-icon bg-success-subtle text-success"><i class="bi bi-award"></i></div>
+                </div>
+                <div class="score-bar mt-2">
+                    <div class="h-100 {% if active_resume.resume_score >= 75 %}score-fill-high{% elif active_resume.resume_score >= 55 %}score-fill-mid{% else %}score-fill-warn{% endif %}"
+                         style="width: {{ active_resume.resume_score }}%;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ui-card stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="min-w-0">
+                        <div class="stat-label mb-1">Top Match Score</div>
+                        <div class="stat-value text-success">{{ top_match.overall_score if top_match else 0 }}%</div>
+                    </div>
+                    <div class="stat-icon bg-warning-subtle text-warning"><i class="bi bi-briefcase-fill"></i></div>
+                </div>
+                <small class="text-dark fw-semibold mt-2 d-block text-truncate">{{ top_match.role_name if top_match else 'No matches yet' }}</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 1: Job Matching Scores & Skill Distribution -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="ui-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Job Matching Compatibility</h5>
+                        <small class="text-muted">Overall match score vs. TF-IDF cosine component</small>
+                    </div>
+                    <a href="{{ url_for('recommendations', resume_id=active_resume.id) }}" class="btn btn-sm btn-light border">View All</a>
+                </div>
+                <div class="chart-box">
+                    <canvas id="jobMatchingChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="ui-card p-4 h-100">
+                <div class="mb-3">
+                    <h5 class="fw-bold mb-0">Technical Skill Distribution</h5>
+                    <small class="text-muted">Extracted skills grouped by domain</small>
+                </div>
+                <div class="chart-box">
+                    <canvas id="skillDistributionChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 2: Existing vs Missing + Top Recommendations -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="ui-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Existing vs. Missing Skills</h5>
+                        <small class="text-muted">Skill coverage across your top 5 recommended roles</small>
+                    </div>
+                    <a href="{{ url_for('skill_gap', resume_id=active_resume.id) }}" class="btn btn-sm btn-light border">Open Gap Tool</a>
+                </div>
+                <div class="chart-box">
+                    <canvas id="existingVsMissingChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="ui-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Top Recommended Job Roles</h5>
+                        <small class="text-muted">Ranked dynamically by compatibility score</small>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary">{{ top_matches|length }} shown</span>
+                </div>
+                <div class="vstack gap-3">
+                    {% for m in top_matches %}
+                    <div class="p-3 rounded-3 border bg-light bg-opacity-50">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                            <div>
+                                <a href="{{ url_for('job_details', job_role_id=m.job_role_id, resume_id=active_resume.id) }}" class="fw-bold text-dark text-decoration-none">
+                                    #{{ m.rank_order }} {{ m.role_name }}
+                                </a>
+                                <span class="badge bg-white text-secondary border ms-1">{{ m.eligibility_status }}</span>
+                            </div>
+                            <span class="score-pill {% if m.overall_score >= 75 %}score-pill-high{% elif m.overall_score >= 55 %}score-pill-mid{% elif m.overall_score >= 40 %}score-pill-warn{% else %}score-pill-low{% endif %}">
+                                {{ m.overall_score }}%
+                            </span>
+                        </div>
+                        <div class="score-bar mb-2">
+                            <div class="h-100 {% if m.overall_score >= 75 %}score-fill-high{% elif m.overall_score >= 55 %}score-fill-mid{% elif m.overall_score >= 40 %}score-fill-warn{% else %}score-fill-low{% endif %}"
+                                 style="width: {{ m.overall_score }}%;"></div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center small text-muted">
+                            <span>Cosine: {{ m.raw_cosine_similarity }} &bull; Matched: {{ m.matched_skills|length }} skills</span>
+                            <a href="{{ url_for('skill_gap', resume_id=active_resume.id, job_role_id=m.job_role_id) }}" class="text-decoration-none fw-semibold">
+                                Skill Gap <i class="bi bi-arrow-right-short"></i>
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Extracted Skills & Skill Gap Preview -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="ui-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Extracted Technical Skills</h5>
+                    <a href="{{ url_for('analysis', resume_id=active_resume.id) }}" class="small fw-semibold text-decoration-none">See All ({{ skill_summary.total_skills }})</a>
+                </div>
+                <div>
+                    {% for sk in skills %}
+                        <span class="skill-chip {% if sk.is_programming_language %}skill-chip-primary{% else %}skill-chip-neutral{% endif %}" title="{{ sk.category }} — {{ sk.proficiency_level }}">
+                            {{ sk.skill_name }}
+                            <span class="badge bg-white text-dark rounded-pill" style="font-size: 0.65rem;">{{ sk.proficiency_level[:3] }}</span>
+                        </span>
+                    {% else %}
+                        <p class="text-muted small mb-0">No technical skills extracted.</p>
+                    {% endfor %}
+                </div>
+                <div class="row g-2 mt-3 pt-3 border-top text-center small">
+                    <div class="col-4">
+                        <div class="fw-bold text-dark">{{ active_resume.education_count }}</div>
+                        <div class="text-muted">Education</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold text-dark">{{ active_resume.experience_count }}</div>
+                        <div class="text-muted">Experience</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold text-dark">{{ active_resume.cert_count }}</div>
+                        <div class="text-muted">Certifications</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="ui-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Skill Gap Snapshot</h5>
+                        <small class="text-muted">{% if gap_preview %}Target role: {{ gap_preview.role_name }}{% else %}Upload a resume to analyze{% endif %}</small>
+                    </div>
+                    {% if gap_preview %}
+                        <span class="score-pill score-pill-mid">{{ gap_preview.readiness_percentage }}% Ready</span>
+                    {% endif %}
+                </div>
+                {% if gap_preview %}
+                    <div class="mb-3">
+                        <div class="small fw-semibold text-success mb-1"><i class="bi bi-check-circle-fill me-1"></i>Skills You Possess ({{ gap_preview.existing_skills|length }})</div>
+                        {% for item in gap_preview.existing_skills[:8] %}
+                            <span class="skill-chip skill-chip-matched">{{ item.skill }}</span>
+                        {% else %}
+                            <span class="text-muted small">None matched yet.</span>
+                        {% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <div class="small fw-semibold text-danger mb-1"><i class="bi bi-x-circle-fill me-1"></i>Missing Required Skills ({{ gap_preview.missing_skills|length }})</div>
+                        {% for item in gap_preview.missing_skills[:6] %}
+                            <span class="skill-chip skill-chip-missing">{{ item.skill }}</span>
+                        {% else %}
+                            <span class="text-success small fw-semibold">All required skills matched!</span>
+                        {% endfor %}
+                    </div>
+                    <a href="{{ url_for('skill_gap', resume_id=active_resume.id, job_role_id=gap_preview.job_role_id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-diagram-3 me-1"></i>View Full Learning Plan
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<!-- Recent Resume Analysis History -->
+<div class="ui-card overflow-hidden">
+    <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="fw-bold mb-0">Recent Resume Analysis History</h5>
+            <small class="text-muted">Tracked in <code>analysis_history</code> table</small>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-clean mb-0">
+            <thead>
+                <tr>
+                    <th>Activity</th>
+                    <th>Top Role</th>
+                    <th>Match Score</th>
+                    <th>Skills</th>
+                    <th>Resume Score</th>
+                    <th>Timestamp</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in history %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold text-dark small">{{ h.action_type.replace('_', ' ').title() }}</div>
+                        <div class="text-muted small">{{ h.summary }}</div>
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ h.top_job_role or 'N/A' }}</span></td>
+                    <td><strong class="text-success">{{ h.top_match_score }}%</strong></td>
+                    <td>{{ h.skills_count }}</td>
+                    <td>{{ h.resume_score }}/100</td>
+                    <td class="text-muted small">{{ h.created_at.strftime('%b %d, %Y %H:%M') }}</td>
+                    <td class="text-end">
+                        <a href="{{ url_for('analysis', resume_id=h.resume_id) }}" class="btn btn-sm btn-outline-secondary">Open</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">No analysis history yet. Upload a PDF resume to get started.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if active_resume %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        initDashboardCharts("{{ url_for('api_dashboard_charts', resume_id=active_resume.id) }}");
+    });
+</script>
+{% endif %}
+{% endblock %}

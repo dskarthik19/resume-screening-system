@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Upload Resume — ResumeAI{% endblock %}
+{% block page_title %}Upload PDF Resume{% endblock %}
+{% block page_subtitle %}Upload a resume in PDF format to run full NLP extraction, skill analysis, and job matching{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="ui-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Resume Screening Uploader</h5>
+            <p class="text-muted small mb-4">Accepted format: text-based PDF (.pdf) &bull; Maximum size: 5 MB</p>
+
+            <form method="post" action="{{ url_for('upload_resume') }}" enctype="multipart/form-data" id="resumeUploadForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="drop-zone mb-3" id="pdfDropZone">
+                    <div class="drop-zone-icon"><i class="bi bi-file-earmark-arrow-up"></i></div>
+                    <h5 class="fw-bold mb-1">Drag &amp; drop your PDF resume here</h5>
+                    <p class="text-muted small mb-3">or click anywhere in this box to browse from your computer</p>
+                    <span class="btn btn-outline-primary btn-sm px-3">Choose PDF File</span>
+                    <input type="file" name="resume_file" id="resumeFileInput" class="d-none" accept=".pdf,application/pdf" data-max-mb="5" required>
+                </div>
+
+                <div class="alert alert-danger d-none py-2 small" id="fileValidationError"></div>
+
+                <div class="d-none p-3 mb-3 rounded-3 border bg-success-subtle border-success-subtle d-flex align-items-center justify-content-between" id="selectedFilePreview">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i>
+                        <div class="min-w-0">
+                            <div class="fw-semibold text-dark small text-truncate" id="selectedFileName">resume.pdf</div>
+                            <small class="text-muted" id="selectedFileSize">0 KB</small>
+                        </div>
+                    </div>
+                    <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>Ready</span>
+                </div>
+
+                <button type="submit" class="btn btn-primary-brand w-100 py-2" id="uploadSubmitBtn" disabled>
+                    <i class="bi bi-cpu-fill me-2"></i>Analyze Resume &amp; Recommend Jobs
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="ui-card p-4 mb-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>What Happens After Upload</h6>
+            <ol class="small text-secondary ps-3 mb-0 vstack gap-2">
+                <li><strong>Security Validation:</strong> Checks <code>.pdf</code> extension, <code>%PDF-</code> header bytes, and file size limit.</li>
+                <li><strong>PDF Text Extraction:</strong> Extracts structured text via <code>pdfplumber</code> (with <code>pypdf</code> fallback).</li>
+                <li><strong>Information Extraction:</strong> Identifies name, email, phone, education, experience, certifications, and projects.</li>
+                <li><strong>NLP Analysis:</strong> Tokenization, stop-word removal, lemmatization, keywords &amp; 130+ technical skills.</li>
+                <li><strong>ML Matching &amp; Classification:</strong> TF-IDF Cosine Similarity ranking + Logistic Regression role prediction.</li>
+                <li><strong>Skill Gap Audit:</strong> Calculates missing skills &amp; learning steps stored in MySQL/SQLAlchemy.</li>
+            </ol>
+        </div>
+
+        {% if samples %}
+        <div class="ui-card p-4">
+            <h6 class="fw-bold mb-2"><i class="bi bi-download text-primary me-2"></i>Download Sample PDF Resumes</h6>
+            <p class="text-muted small mb-3">Use these realistic PDFs to test different roles right away.</p>
+            <div class="vstack gap-2">
+                {% for s in samples %}
+                <a href="{{ url_for('download_sample', filename=s.filename) }}" class="p-2 px-3 rounded-3 border bg-light text-decoration-none d-flex justify-content-between align-items-center">
+                    <div class="min-w-0 me-2">
+                        <div class="fw-semibold text-dark small text-truncate"><i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>{{ s.title }}</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ s.tags }}</div>
+                    </div>
+                    <span class="badge bg-white text-dark border flex-shrink-0">{{ s.size_kb }} KB</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Uploaded Resumes Table -->
+<div class="ui-card overflow-hidden">
+    <div class="p-4 border-bottom">
+        <h5 class="fw-bold mb-0">Your Uploaded Resumes</h5>
+        <small class="text-muted">Manage previously screened PDF documents</small>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-clean mb-0">
+            <thead>
+                <tr>
+                    <th>Filename</th>
+                    <th>Predicted Role</th>
+                    <th>Resume Score</th>
+                    <th>Pages / Size</th>
+                    <th>Uploaded</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in resumes %}
+                <tr>
+                    <td class="fw-semibold"><i class="bi bi-file-earmark-pdf text-danger me-2"></i>{{ r.original_filename }}</td>
+                    <td><span class="badge bg-primary-subtle text-primary">{{ r.predicted_role or 'Analyzed' }}</span></td>
+                    <td><strong>{{ r.resume_score }}/100</strong></td>
+                    <td class="text-muted small">{{ r.page_count }} pg &bull; {{ r.file_size_kb }} KB</td>
+                    <td class="text-muted small">{{ r.uploaded_at.strftime('%b %d, %Y %H:%M') }}</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{{ url_for('analysis', resume_id=r.id) }}" class="btn btn-sm btn-outline-primary">Analysis</a>
+                            <a href="{{ url_for('recommendations', resume_id=r.id) }}" class="btn btn-sm btn-outline-success">Matches</a>
+                            <form method="post" action="{{ url_for('delete_resume', resume_id=r.id) }}" data-confirm="Delete '{{ r.original_filename }}' and all its analysis data?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete resume"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">No resumes uploaded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

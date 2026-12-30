@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Job Recommendations — ResumeAI{% endblock %}
+{% block page_title %}Job Recommendations{% endblock %}
+{% block page_subtitle %}Ranked compatibility scores computed with TF-IDF Vectorization &amp; Cosine Similarity{% endblock %}
+
+{% block content %}
+<!-- Top Controls & Summary -->
+<div class="ui-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1">Matches for <span class="text-primary">{{ resume.original_filename }}</span></h5>
+            <small class="text-muted">
+                Showing {{ matches|length }} of {{ total_matches }} roles &bull;
+                Predicted ML Role: <strong>{{ resume.predicted_role }}</strong> ({{ resume.role_confidence }}%) &bull;
+                {{ resume.skills_count }} candidate skills evaluated
+            </small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if sidebar_resumes|length > 1 %}
+            <select class="form-select form-select-sm w-auto" onchange="if(this.value) window.location.href='/recommendations/' + this.value;" aria-label="Switch resume">
+                {% for r in sidebar_resumes %}
+                    <option value="{{ r.id }}" {% if r.id == resume.id %}selected{% endif %}>{{ r.original_filename }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <form method="post" action="{{ url_for('recompute_recommendations', resume_id=resume.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-arrow-repeat me-1"></i>Recompute Scores
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filter Form -->
+    <form method="get" action="{{ url_for('recommendations', resume_id=resume.id) }}" class="row g-2 align-items-end pt-3 border-top">
+        <div class="col-md-4">
+            <label for="searchJobs" class="form-label small fw-semibold mb-1">Search Role or Skill</label>
+            <input type="text" id="searchJobs" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="e.g., Python, React, SQL...">
+        </div>
+        <div class="col-md-3">
+            <label for="catFilter" class="form-label small fw-semibold mb-1">Category</label>
+            <select id="catFilter" name="category" class="form-select form-select-sm">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                    <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="minScoreRange" class="form-label small fw-semibold mb-1">Minimum Match Score: <span id="minScoreValue">{{ min_score }}%</span></label>
+            <input type="range" id="minScoreRange" name="min_score" min="0" max="90" step="5" value="{{ min_score }}" class="form-range">
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-sm btn-primary-brand flex-grow-1">Filter</button>
+            <a href="{{ url_for('recommendations', resume_id=resume.id) }}" class="btn btn-sm btn-light border" title="Reset filters"><i class="bi bi-x-lg"></i></a>
+        </div>
+    </form>
+</div>
+
+<!-- Recommendations List -->
+<div class="vstack gap-3">
+    {% for m in matches %}
+    <div class="ui-card ui-card-hover p-4">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-8">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="badge bg-dark rounded-pill">#{{ m.rank_order }}</span>
+                    <h5 class="fw-bold mb-0">
+                        <a href="{{ url_for('job_details', job_role_id=m.job_role_id, resume_id=resume.id) }}" class="text-dark text-decoration-none">
+                            {{ m.role_name }}
+                        </a>
+                    </h5>
+                    <span class="badge bg-light text-secondary border">{{ m.category }}</span>
+                    <span class="badge {% if m.eligibility_status == 'Strong Fit' %}bg-success-subtle text-success{% elif m.eligibility_status == 'Eligible' %}bg-primary-subtle text-primary{% elif m.eligibility_status == 'Partially Eligible' %}bg-warning-subtle text-warning-emphasis{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                        {{ m.eligibility_status }}
+                    </span>
+                </div>
+
+                <p class="text-secondary small mb-2">{{ m.description }}</p>
+
+                <div class="p-2 px-3 rounded-3 bg-light border small text-secondary mb-3">
+                    <i class="bi bi-info-circle-fill text-primary me-1"></i>
+                    <strong>Score Explanation:</strong> {{ m.explanation }}
+                </div>
+
+                <div class="d-flex flex-wrap gap-3 small text-muted mb-2">
+                    <span><i class="bi bi-mortarboard me-1"></i>{{ m.min_education }}</span>
+                    <span><i class="bi bi-clock me-1"></i>Min {{ m.min_experience_years }} yr(s)</span>
+                    <span><i class="bi bi-cash-stack me-1"></i>{{ m.salary_range }}</span>
+                    <span><i class="bi bi-geo-alt me-1"></i>{{ m.location }}</span>
+                </div>
+
+                <div>
+                    {% for sk in m.matched_skills[:6] %}
+                        <span class="skill-chip skill-chip-matched" style="font-size: 0.74rem; padding: 0.2rem 0.55rem;"><i class="bi bi-check2"></i>{{ sk }}</span>
+                    {% endfor %}
+                    {% for sk in m.missing_skills[:4] %}
+                        <span class="skill-chip skill-chip-missing" style="font-size: 0.74rem; padding: 0.2rem 0.55rem;"><i class="bi bi-x"></i>{{ sk }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-lg-4 border-lg-start ps-lg-4">
+                <div class="d-flex justify-content-between align-items-baseline mb-1">
+                    <span class="small fw-semibold text-muted text-uppercase">Compatibility Score</span>
+                    <span class="fs-3 fw-bold {% if m.overall_score >= 75 %}text-success{% elif m.overall_score >= 55 %}text-primary{% elif m.overall_score >= 40 %}text-warning{% else %}text-danger{% endif %}">
+                        {{ m.overall_score }}%
+                    </span>
+                </div>
+                <div class="score-bar score-bar-lg mb-3">
+                    <div class="h-100 {% if m.overall_score >= 75 %}score-fill-high{% elif m.overall_score >= 55 %}score-fill-mid{% elif m.overall_score >= 40 %}score-fill-warn{% else %}score-fill-low{% endif %}"
+                         style="width: {{ m.overall_score }}%;"></div>
+                </div>
+
+                <div class="row g-2 small text-muted mb-3">
+                    <div class="col-6">Skills: <strong class="text-dark">{{ m.skill_match_score }}%</strong></div>
+                    <div class="col-6">TF-IDF: <strong class="text-dark">{{ m.tfidf_cosine_score }}%</strong></div>
+                    <div class="col-6">Education: <strong class="text-dark">{{ m.education_score }}%</strong></div>
+                    <div class="col-6">Experience: <strong class="text-dark">{{ m.experience_score }}%</strong></div>
+                    <div class="col-12">Raw Cosine Similarity: <code>{{ m.raw_cosine_similarity }}</code></div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('job_details', job_role_id=m.job_role_id, resume_id=resume.id) }}" class="btn btn-sm btn-primary-brand">
+                        <i class="bi bi-eye me-1"></i>View Job Details
+                    </a>
+                    <a href="{{ url_for('skill_gap', resume_id=resume.id, job_role_id=m.job_role_id) }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-diagram-3 me-1"></i>Analyze Skill Gap
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="ui-card p-5 text-center">
+        <i class="bi bi-search fs-1 text-muted mb-2 d-block"></i>
+        <h5 class="fw-bold">No matching roles found</h5>
+        <p class="text-muted small mb-3">Try lowering the minimum match score or clearing your filters.</p>
+        <a href="{{ url_for('recommendations', resume_id=resume.id) }}" class="btn btn-outline-primary btn-sm">Reset Filters</a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

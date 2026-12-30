@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Skill Gap Analysis — ResumeAI{% endblock %}
+{% block page_title %}Skill Gap Analysis{% endblock %}
+{% block page_subtitle %}Compare your current skills against target role requirements and plan what to learn next{% endblock %}
+
+{% block content %}
+<!-- Role & Resume Selector -->
+<div class="ui-card p-3 p-md-4 mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-5">
+            <div class="small text-muted fw-semibold text-uppercase">Analyzing Resume</div>
+            <div class="fw-bold text-dark"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>{{ resume.original_filename }}</div>
+            <small class="text-muted">{{ resume.skills_count }} extracted technical skills</small>
+        </div>
+        <div class="col-lg-7">
+            <label for="targetRoleSelect" class="form-label small fw-semibold mb-1">Compare Against Target Job Role</label>
+            <div class="d-flex gap-2">
+                <select id="targetRoleSelect" class="form-select" onchange="if(this.value) window.location.href='/skill-gap/{{ resume.id }}/' + this.value;">
+                    {% for opt in role_options %}
+                        <option value="{{ opt.id }}" {% if opt.id == gap.job_role_id %}selected{% endif %}>
+                            {{ opt.role_name }} — {{ opt.category }}{% if opt.score is not none %} ({{ opt.score }}% Match){% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+                <a href="{{ url_for('job_details', job_role_id=gap.job_role_id, resume_id=resume.id) }}" class="btn btn-outline-secondary text-nowrap">
+                    Job Info
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Readiness Banner + Summary Counts -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="ui-card p-4 h-100 d-flex flex-column justify-content-center align-items-center text-center">
+            <div class="small text-muted text-uppercase fw-semibold mb-2">Role Readiness Score</div>
+            {% set ring_color = '#10b981' if gap.readiness_percentage >= 75 else ('#4f46e5' if gap.readiness_percentage >= 50 else '#f59e0b') %}
+            <div class="radial-score mb-3" style="--score: {{ gap.readiness_percentage }}; --ring-color: {{ ring_color }};">
+                <span class="radial-score-text">{{ gap.readiness_percentage }}%</span>
+            </div>
+            <h5 class="fw-bold mb-1">{{ gap.role_name }}</h5>
+            <small class="text-muted">
+                Matched {{ gap.matched_required_count }}/{{ gap.required_count }} required &amp;
+                {{ gap.matched_preferred_count }}/{{ gap.preferred_count }} preferred skills
+            </small>
+            {% if match_score is not none %}
+                <span class="badge bg-primary-subtle text-primary mt-2">Overall Job Match: {{ match_score }}%</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ui-card p-4 h-100">
+            <h6 class="fw-bold mb-1">Skill Coverage Breakdown</h6>
+            <small class="text-muted d-block mb-3">Required &amp; preferred requirements vs. your resume</small>
+            <div class="chart-box-sm">
+                <canvas id="gapOverviewChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ui-card p-4 h-100">
+            <h6 class="fw-bold mb-1">Gap Category Comparison</h6>
+            <small class="text-muted d-block mb-3">Counts across the four gap analysis buckets</small>
+            <div class="chart-box-sm">
+                <canvas id="gapComparisonChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Four Skill Gap Buckets -->
+<div class="row g-4 mb-4">
+    <!-- 1. Already Possesses -->
+    <div class="col-lg-6">
+        <div class="ui-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-success"><i class="bi bi-check-circle-fill me-2"></i>Skills You Already Possess</h5>
+                <span class="badge bg-success-subtle text-success">{{ gap.existing_skills|length }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-clean table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Skill</th>
+                            <th>Role Need</th>
+                            <th>Proficiency</th>
+                            <th>Mentions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in gap.existing_skills %}
+                        <tr>
+                            <td class="fw-semibold">{{ s.skill }}</td>
+                            <td><span class="badge {% if s.importance == 'Required' %}bg-dark{% else %}bg-light text-dark border{% endif %}">{{ s.importance }}</span></td>
+                            <td><span class="badge bg-success-subtle text-success">{{ s.proficiency }}</span></td>
+                            <td class="text-muted small">{{ s.frequency }}&times;</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-muted text-center py-3">No matching skills detected for this role yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Missing Technical Skills -->
+    <div class="col-lg-6">
+        <div class="ui-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Missing Technical Skills</h5>
+                <span class="badge bg-danger-subtle text-danger">{{ gap.missing_skills|length }}</span>
+            </div>
+            {% for m in gap.missing_skills %}
+            <div class="p-3 rounded-3 border border-danger-subtle bg-danger-subtle bg-opacity-25 mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold text-dark">{{ m.skill }}</span>
+                    <span class="badge bg-danger">{{ m.priority }} Priority</span>
+                </div>
+                <div class="small text-secondary">{{ m.guidance }}</div>
+            </div>
+            {% else %}
+            <div class="p-4 text-center rounded-3 bg-success-subtle text-success">
+                <i class="bi bi-trophy-fill fs-2 mb-2 d-block"></i>
+                <div class="fw-bold">Zero missing required skills!</div>
+                <small>You meet every core technical skill listed for {{ gap.role_name }}.</small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 3. Skills Needing Improvement -->
+    <div class="col-lg-6">
+        <div class="ui-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-warning-emphasis"><i class="bi bi-arrow-up-circle-fill text-warning me-2"></i>Skills Needing Improvement</h5>
+                <span class="badge bg-warning-subtle text-warning-emphasis">{{ gap.improve_skills|length }}</span>
+            </div>
+            {% for item in gap.improve_skills %}
+            <div class="p-3 rounded-3 border border-warning-subtle bg-warning-subtle bg-opacity-25 mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold">{{ item.skill }}</span>
+                    <span class="small fw-semibold text-warning-emphasis">{{ item.current_level }} &rarr; {{ item.target_level }}</span>
+                </div>
+                <div class="small text-secondary">{{ item.reason }}</div>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">All matched skills show solid mention depth or project context in your resume.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 4. Recommended Skills to Learn -->
+    <div class="col-lg-6">
+        <div class="ui-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-lightbulb-fill me-2"></i>Recommended Skills to Learn</h5>
+                <span class="badge bg-primary-subtle text-primary">{{ gap.recommended_skills|length }}</span>
+            </div>
+            <div class="vstack gap-2">
+                {% for rec in gap.recommended_skills %}
+                <div class="p-3 rounded-3 border bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark">{{ rec.skill }}</span>
+                        <span class="badge bg-info-subtle text-info-emphasis">{{ rec.category }}</span>
+                    </div>
+                    <div class="small text-secondary">{{ rec.guidance }}</div>
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">Great work — you already cover the preferred bonus skills for this role.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Learning Roadmap & Profile Improvement Suggestions -->
+<div class="ui-card p-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-signpost-split-fill text-primary me-2"></i>Personalized Profile Improvement Plan</h5>
+    <div class="row g-3">
+        {% for step in gap.learning_suggestions %}
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 border h-100">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold mb-0">{{ step.title }}</h6>
+                    <span class="badge {% if step.priority == 'High' %}bg-danger-subtle text-danger{% elif step.priority == 'Medium' %}bg-warning-subtle text-warning-emphasis{% elif step.priority == 'Ready' %}bg-success-subtle text-success{% else %}bg-primary-subtle text-primary{% endif %}">
+                        {{ step.priority }}
+                    </span>
+                </div>
+                <p class="small text-secondary mb-0">{{ step.detail }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        initSkillGapCharts({
+            matchedRequired: {{ gap.matched_required_count }},
+            missingRequired: {{ gap.missing_required_count }},
+            matchedPreferred: {{ gap.matched_preferred_count }},
+            recommendedCount: {{ gap.recommended_skills|length }},
+            existingCount: {{ gap.existing_skills|length }},
+            improveCount: {{ gap.improve_skills|length }}
+        });
+    });
+</script>
+{% endblock %}

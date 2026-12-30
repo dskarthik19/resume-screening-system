@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% block title %}Resume Analysis — ResumeAI{% endblock %}
+{% block page_title %}NLP Resume Analysis{% endblock %}
+{% block page_subtitle %}Structured extraction, keyword scoring, skill breakdown &amp; ML job role classification{% endblock %}
+
+{% block content %}
+<!-- Top Header Bar -->
+<div class="ui-card p-3 mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        <div class="stat-icon bg-danger-subtle text-danger flex-shrink-0"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+        <div class="min-w-0">
+            <h6 class="fw-bold mb-0 text-truncate">{{ resume.original_filename }}</h6>
+            <small class="text-muted">
+                {{ resume.page_count }} page(s) &bull; {{ resume.file_size_kb }} KB &bull; {{ resume.total_words }} words &bull;
+                Extractor: <code>{{ meta.extractor_used or 'pdfplumber' }}</code> &bull;
+                NLP: <code>{% if meta.nltk_enabled %}NLTK Active{% else %}Regex Fallback{% endif %}</code>
+            </small>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+        {% if sidebar_resumes|length > 1 %}
+        <select class="form-select form-select-sm w-auto" onchange="if(this.value) window.location.href='/analysis/' + this.value;" aria-label="Switch resume">
+            {% for r in sidebar_resumes %}
+                <option value="{{ r.id }}" {% if r.id == resume.id %}selected{% endif %}>{{ r.original_filename }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        <a href="{{ url_for('export_analysis', resume_id=resume.id) }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-filetype-json me-1"></i>Export JSON
+        </a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+            <i class="bi bi-printer me-1"></i>Print
+        </button>
+        <a href="{{ url_for('recommendations', resume_id=resume.id) }}" class="btn btn-sm btn-primary-brand">
+            <i class="bi bi-briefcase me-1"></i>View Job Matches
+        </a>
+    </div>
+</div>
+
+<!-- Row 1: Candidate Info + Radial Score + ML Classification -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="ui-card p-4 h-100">
+            <h6 class="fw-bold text-uppercase small text-muted mb-3">Extracted Candidate Info</h6>
+            <h5 class="fw-bold mb-2">{{ resume.candidate_name or 'Not detected' }}</h5>
+            <div class="vstack gap-2 small text-secondary mb-3">
+                <div><i class="bi bi-envelope text-primary me-2"></i>{{ resume.candidate_email or 'Not detected' }}</div>
+                <div><i class="bi bi-telephone text-primary me-2"></i>{{ resume.candidate_phone or 'Not detected' }}</div>
+                <div><i class="bi bi-clock-history text-primary me-2"></i>Est. Experience: <strong class="text-dark">{{ meta.estimated_experience_years or 0 }} year(s)</strong></div>
+                {% if meta.linkedin_url %}
+                    <div class="text-truncate"><i class="bi bi-linkedin text-primary me-2"></i><a href="{{ meta.linkedin_url }}" target="_blank" rel="noopener noreferrer">{{ meta.linkedin_url }}</a></div>
+                {% endif %}
+                {% if meta.github_url %}
+                    <div class="text-truncate"><i class="bi bi-github text-dark me-2"></i><a href="{{ meta.github_url }}" target="_blank" rel="noopener noreferrer">{{ meta.github_url }}</a></div>
+                {% endif %}
+            </div>
+            {% if resume.summary_snippet %}
+            <div class="p-3 rounded-3 bg-light small text-secondary border">
+                <div class="fw-semibold text-dark mb-1">Summary Snippet</div>
+                {{ resume.summary_snippet }}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="ui-card p-4 h-100">
+            <h6 class="fw-bold text-uppercase small text-muted mb-3">Resume Quality Score</h6>
+            <div class="d-flex align-items-center gap-3 mb-3">
+                {% set ring_color = '#10b981' if resume.resume_score >= 75 else ('#4f46e5' if resume.resume_score >= 55 else '#f59e0b') %}
+                <div class="radial-score flex-shrink-0" style="--score: {{ resume.resume_score }}; --ring-color: {{ ring_color }};">
+                    <span class="radial-score-text">{{ resume.resume_score|round|int }}</span>
+                </div>
+                <div>
+                    <div class="fw-bold fs-6">
+                        {% if resume.resume_score >= 80 %}Strong Resume{% elif resume.resume_score >= 60 %}Good Foundation{% else %}Needs Improvement{% endif %}
+                    </div>
+                    <small class="text-muted">Computed dynamically across 6 structural &amp; technical dimensions.</small>
+                </div>
+            </div>
+            <div class="vstack gap-2 small">
+                {% for label, info in (meta.score_breakdown or {}).items() %}
+                {% set pct = (info.score / info.max * 100)|round(0) if info.max else 0 %}
+                <div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-medium">{{ label }}</span>
+                        <span class="text-muted fw-semibold">{{ info.score }} / {{ info.max }}</span>
+                    </div>
+                    <div class="score-bar" style="height: 6px;">
+                        <div class="h-100 {% if pct >= 75 %}score-fill-high{% elif pct >= 50 %}score-fill-mid{% else %}score-fill-warn{% endif %}" style="width: {{ pct }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="ui-card p-4 h-100">
+            <h6 class="fw-bold text-uppercase small text-muted mb-3">ML Job Role Classification</h6>
+            <div class="p-3 rounded-3 mb-3" style="background: var(--brand-primary-soft); border: 1px solid rgba(79,70,229,0.16);">
+                <div class="small text-muted">Top Predicted Role</div>
+                <div class="h5 fw-bold text-primary mb-1">{{ resume.predicted_role or 'N/A' }}</div>
+                <div class="small fw-semibold text-dark">Classifier Confidence: {{ resume.role_confidence }}%</div>
+            </div>
+            <div class="vstack gap-2 mb-3">
+                {% for pred in meta.top_role_predictions or [] %}
+                <div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="fw-medium">{{ pred.role }}</span>
+                        <span class="fw-bold">{{ pred.confidence }}%</span>
+                    </div>
+                    <div class="score-bar" style="height: 7px;">
+                        <div class="h-100 score-fill-mid" style="width: {{ pred.confidence }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="pt-2 border-top small text-muted">
+                <strong>Model:</strong> TF-IDF + Logistic Regression ({{ meta.classifier_cv_accuracy or classifier_accuracy }}% 5-fold CV accuracy)
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 2: NLP Pipeline Stats & Sections Completeness -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="ui-card p-4 h-100">
+            <h5 class="fw-bold mb-1">NLP Text Processing Metrics</h5>
+            <p class="text-muted small mb-3">Results from cleaning, tokenization, stop-word removal, and lemmatization</p>
+            <div class="row g-3 text-center mb-4">
+                <div class="col-6 col-sm-3">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="h4 fw-bold text-dark mb-0">{{ meta.raw_token_count or 0 }}</div>
+                        <small class="text-muted">Raw Tokens</small>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="h4 fw-bold text-danger mb-0">{{ meta.stopwords_removed or 0 }}</div>
+                        <small class="text-muted">Stop Words Removed</small>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="h4 fw-bold text-primary mb-0">{{ meta.filtered_token_count or 0 }}</div>
+                        <small class="text-muted">Filtered Tokens</small>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="h4 fw-bold text-success mb-0">{{ meta.unique_lemmas or 0 }}</div>
+                        <small class="text-muted">Unique Lemmas</small>
+                    </div>
+                </div>
+            </div>
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Top Extracted Keywords &amp; Phrases</h6>
+            <div>
+                {% for kw in keywords %}
+                    <span class="skill-chip {% if kw.type == 'skill' %}skill-chip-primary{% elif kw.type == 'phrase' %}skill-chip-matched{% else %}skill-chip-neutral{% endif %}">
+                        {{ kw.keyword }} <span class="opacity-75">&times;{{ kw.count }}</span>
+                    </span>
+                {% else %}
+                    <span class="text-muted small">No keywords extracted.</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="ui-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Resume Sections Detected</h5>
+            <p class="text-muted small mb-3">Structural completeness check across standard recruitment sections</p>
+            <div class="row g-2 mb-4">
+                {% for sec_name, present in (meta.section_status or {}).items() %}
+                <div class="col-6">
+                    <div class="p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between {% if present %}bg-success-subtle border-success-subtle{% else %}bg-light{% endif %}">
+                        <span class="small fw-semibold text-capitalize">{{ sec_name }}</span>
+                        {% if present %}
+                            <i class="bi bi-check-circle-fill text-success"></i>
+                        {% else %}
+                            <i class="bi bi-dash-circle text-muted"></i>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% if meta.improvement_tips %}
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Improvement Suggestions</h6>
+            <ul class="small text-secondary ps-3 mb-0 vstack gap-1">
+                {% for tip in meta.improvement_tips %}
+                    <li>{{ tip }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Row 3: Extracted Technical Skills & Category Chart -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="ui-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0">Technical Skills &amp; Programming Languages</h5>
+                    <small class="text-muted">{{ skill_summary.total_skills }} unique skills &bull; {{ skill_summary.programming_language_count }} languages</small>
+                </div>
+            </div>
+            {% if skill_summary.programming_languages %}
+            <div class="mb-3 p-3 rounded-3 bg-light border">
+                <div class="small fw-bold text-primary mb-2"><i class="bi bi-code-slash me-1"></i>Programming Languages Identified</div>
+                {% for lang in skill_summary.programming_languages %}
+                    <span class="skill-chip skill-chip-primary">{{ lang }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                <table class="table table-clean table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Skill</th>
+                            <th>Category</th>
+                            <th>Mentions</th>
+                            <th>Proficiency</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sk in skills %}
+                        <tr>
+                            <td class="fw-semibold">{{ sk.skill_name }}</td>
+                            <td class="text-muted small">{{ sk.category }}</td>
+                            <td>{{ sk.frequency }}&times;</td>
+                            <td>
+                                <span class="badge {% if sk.proficiency_level == 'Expert' %}bg-success{% elif sk.proficiency_level == 'Advanced' %}bg-primary{% elif sk.proficiency_level == 'Intermediate' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                    {{ sk.proficiency_level }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-muted text-center py-3">No technical skills matched the skill taxonomy.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="ui-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Skills by Category</h5>
+            <p class="text-muted small mb-3">Distribution across technical domains</p>
+            <div class="chart-box" style="height: 320px;">
+                <canvas id="analysisCategoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 4: Education, Work Experience, Certifications, Projects -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="ui-card p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-briefcase-fill text-primary me-2"></i>Work Experience</h5>
+            {% for exp in experiences %}
+            <div class="border-start border-3 border-primary ps-3 pb-3 mb-3">
+                <div class="fw-bold">{{ exp.job_title }}</div>
+                <div class="small text-muted mb-1">
+                    {% if exp.company %}<strong class="text-dark">{{ exp.company }}</strong> &bull; {% endif %}
+                    {{ exp.duration_text or 'Dates not specified' }}
+                </div>
+                {% if exp.description %}<p class="small text-secondary mb-0">{{ exp.description }}</p>{% endif %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No work experience entries detected in this resume.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="ui-card p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-mortarboard-fill text-success me-2"></i>Education &amp; Certifications</h5>
+            {% for edu in education %}
+            <div class="p-3 rounded-3 bg-light border mb-2">
+                <div class="fw-bold small">{{ edu.degree }}{% if edu.field_of_study %} — {{ edu.field_of_study }}{% endif %}</div>
+                <div class="small text-muted">
+                    {{ edu.institution or 'Institution not specified' }}
+                    {% if edu.graduation_year %} &bull; {{ edu.graduation_year }}{% endif %}
+                    {% if edu.grade_or_gpa %} &bull; <strong class="text-dark">{{ edu.grade_or_gpa }}</strong>{% endif %}
+                </div>
+            </div>
+            {% else %}
+            <p class="text-muted small">No education details detected.</p>
+            {% endfor %}
+
+            <hr class="my-3">
+            <h6 class="fw-bold small text-uppercase text-muted mb-2"><i class="bi bi-patch-check-fill text-info me-1"></i>Certifications</h6>
+            {% for cert in certifications %}
+            <div class="d-flex justify-content-between align-items-start py-2 border-bottom small">
+                <div>
+                    <div class="fw-semibold">{{ cert.certification_name }}</div>
+                    {% if cert.issuer %}<div class="text-muted">{{ cert.issuer }}</div>{% endif %}
+                </div>
+                {% if cert.issue_year %}<span class="badge bg-light text-dark border">{{ cert.issue_year }}</span>{% endif %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No certifications detected.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Projects Section -->
+<div class="ui-card p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-kanban-fill text-warning me-2"></i>Projects Identified</h5>
+    <div class="row g-3">
+        {% for proj in projects %}
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50 h-100">
+                <h6 class="fw-bold mb-1">{{ proj.title }}</h6>
+                <p class="small text-secondary mb-2">{{ proj.description }}</p>
+                <div>
+                    {% for tech in proj.technologies %}
+                        <span class="skill-chip skill-chip-neutral" style="font-size: 0.72rem; padding: 0.2rem 0.55rem;">{{ tech }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12"><p class="text-muted small mb-0">No dedicated project entries detected.</p></div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Collapsible Extracted Raw Text -->
+<div class="ui-card p-4 no-print">
+    <a class="d-flex justify-content-between align-items-center text-decoration-none text-dark" data-bs-toggle="collapse" href="#rawTextPreview" role="button" aria-expanded="false">
+        <span class="fw-bold"><i class="bi bi-text-paragraph me-2 text-secondary"></i>View Extracted PDF Text Preview</span>
+        <i class="bi bi-chevron-down"></i>
+    </a>
+    <div class="collapse mt-3" id="rawTextPreview">
+        <pre class="p-3 bg-light rounded-3 border small mb-0" style="white-space: pre-wrap; max-height: 300px; overflow-y: auto;">{{ resume.raw_text_preview }}</pre>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        initAnalysisCategoryChart(
+            {{ skill_summary.category_counts.keys()|list|tojson }},
+            {{ skill_summary.category_counts.values()|list|tojson }}
+        );
+    });
+</script>
+{% endblock %}

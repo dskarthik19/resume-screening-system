@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block layout_mode %}public{% endblock %}
+{% block title %}{{ code }} {{ title }} — ResumeAI{% endblock %}
+
+{% block public_content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 text-center">
+            <div class="ui-card p-5">
+                <div class="display-3 fw-bold text-primary mb-2">{{ code }}</div>
+                <h3 class="fw-bold mb-2">{{ title }}</h3>
+                <p class="text-secondary mb-4">{{ message }}</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a href="{{ url_for('dashboard') if current_user else url_for('index') }}" class="btn btn-primary-brand px-4">
+                        Go Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

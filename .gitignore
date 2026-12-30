@@ -1,0 +1,38 @@
+# Environment & Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Testing / Caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local SQLite Dev Database
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+# Generated ML Cache (auto-retrained on startup)
+models/*.joblib
+
+# Uploaded User Resumes (keep folder placeholder)
+uploads/*
+!uploads/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

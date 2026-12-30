@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block layout_mode %}public{% endblock %}
+{% block title %}Candidate Login — ResumeAI{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-9 col-xl-8">
+                <div class="auth-card row g-0">
+                    <div class="col-md-5 p-4 p-lg-5 text-white d-flex flex-column justify-content-between"
+                         style="background: linear-gradient(155deg, #0f172a 0%, #312e81 65%, #4f46e5 100%);">
+                        <div>
+                            <div class="brand-mark mb-4"><i class="bi bi-cpu-fill"></i></div>
+                            <h3 class="fw-bold mb-3">Welcome Back</h3>
+                            <p class="text-white-50 small">
+                                Access your saved resume analyses, TF-IDF job compatibility scores, and personalized skill gap roadmaps.
+                            </p>
+                        </div>
+                        <div class="small text-white-50 border-top border-light border-opacity-25 pt-3">
+                            <div class="mb-2"><i class="bi bi-check2-circle text-info me-2"></i>Secure password hashing</div>
+                            <div class="mb-2"><i class="bi bi-check2-circle text-info me-2"></i>CSRF-protected sessions</div>
+                            <div><i class="bi bi-check2-circle text-info me-2"></i>Private candidate workspace</div>
+                        </div>
+                    </div>
+                    <div class="col-md-7 p-4 p-lg-5 bg-white">
+                        <h4 class="fw-bold mb-1">Sign In to ResumeAI</h4>
+                        <p class="text-muted small mb-4">Enter your registered email and password.</p>
+
+                        <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}" novalidate>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="mb-3">
+                                <label for="loginEmail" class="form-label fw-semibold small">Email Address</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" class="form-control" id="loginEmail" name="email"
+                                           value="{{ email or '' }}" placeholder="you@example.com" required autofocus>
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                <label for="loginPassword" class="form-label fw-semibold small">Password</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+                                    <input type="password" class="form-control" id="loginPassword" name="password"
+                                           placeholder="Enter your password" required>
+                                    <button class="btn btn-outline-secondary" type="button" data-toggle-password="loginPassword" aria-label="Toggle password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary-brand w-100 py-2 mb-3">
+                                <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                            </button>
+                        </form>
+
+                        <div class="text-center small text-muted mt-3">
+                            New to ResumeAI?
+                            <a href="{{ url_for('register') }}" class="fw-semibold text-decoration-none">Create a candidate account</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

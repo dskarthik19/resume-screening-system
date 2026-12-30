@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block layout_mode %}public{% endblock %}
+{% block title %}ResumeAI — AI-Powered Resume Screening &amp; Job Recommendation System{% endblock %}
+
+{% block public_content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <div class="hero-pill mb-3">
+                    <i class="bi bi-stars"></i>
+                    NLP &bull; TF-IDF &bull; Cosine Similarity &bull; ML Classification
+                </div>
+                <h1 class="display-5 fw-bold text-dark mb-3" style="line-height: 1.15;">
+                    Screen Resumes Smarter &amp; Discover Your <span style="color: var(--brand-primary);">Best-Fit Jobs</span>
+                </h1>
+                <p class="lead text-secondary mb-4" style="font-size: 1.08rem;">
+                    Upload your PDF resume to automatically extract technical skills, education, and experience,
+                    measure compatibility scores against real job descriptions, and pinpoint exactly which skills to build next.
+                </p>
+                <div class="d-flex flex-wrap gap-3 mb-4">
+                    {% if current_user %}
+                        <a href="{{ url_for('upload_resume') }}" class="btn btn-primary-brand btn-lg px-4">
+                            <i class="bi bi-cloud-arrow-up me-2"></i>Upload Resume
+                        </a>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-lg px-4 fw-semibold">
+                            Open Dashboard
+                        </a>
+                    {% else %}
+                        <a href="{{ url_for('register') }}" class="btn btn-primary-brand btn-lg px-4">
+                            <i class="bi bi-rocket-takeoff me-2"></i>Start Screening Free
+                        </a>
+                        <a href="{{ url_for('login') }}" class="btn btn-outline-secondary btn-lg px-4 fw-semibold">
+                            Candidate Login
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-4 text-muted small fw-medium">
+                    <span><i class="bi bi-shield-check text-success me-1"></i>100% Open-Source &amp; Local</span>
+                    <span><i class="bi bi-key text-primary me-1"></i>No Paid APIs Required</span>
+                    <span><i class="bi bi-cpu text-info me-1"></i>ML Role Accuracy: {{ classifier_accuracy }}% CV</span>
+                </div>
+            </div>
+            <div class="col-lg-6 text-center">
+                <img src="{{ url_for('static', filename='images/hero-illustration.svg') }}"
+                     alt="AI Resume Screening Preview"
+                     class="img-fluid rounded-4 shadow-lg"
+                     style="max-width: 520px; width: 100%;">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Live Metrics Strip -->
+<section class="py-4 bg-white border-bottom">
+    <div class="container">
+        <div class="row text-center g-3">
+            <div class="col-6 col-md-3">
+                <div class="h3 fw-bold mb-0 text-primary">{{ total_jobs }}</div>
+                <div class="text-muted small fw-semibold text-uppercase">Active Job Roles</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="h3 fw-bold mb-0 text-dark">130+</div>
+                <div class="text-muted small fw-semibold text-uppercase">Tracked Technical Skills</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="h3 fw-bold mb-0 text-success">12</div>
+                <div class="text-muted small fw-semibold text-uppercase">Normalized DB Tables</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="h3 fw-bold mb-0 text-info">{{ total_resumes }}</div>
+                <div class="text-muted small fw-semibold text-uppercase">Resumes Screened</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Core Features -->
+<section class="py-5" id="features">
+    <div class="container py-2">
+        <div class="text-center mb-5">
+            <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill fw-semibold mb-2">Core Capabilities</span>
+            <h2 class="fw-bold">Complete End-to-End AI Recruitment Intelligence</h2>
+            <p class="text-secondary mx-auto" style="max-width: 640px;">
+                Every score and insight is dynamically computed by genuine NLP preprocessing, skill taxonomy extraction,
+                TF-IDF vectorization, Cosine Similarity, and supervised job classification.
+            </p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100">
+                    <div class="feature-icon-box bg-primary-subtle text-primary mb-3"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+                    <h5 class="fw-bold">PDF Parsing &amp; Extraction</h5>
+                    <p class="text-secondary small mb-0">
+                        Automatically extracts candidate name, email, phone, degrees, work history, certifications,
+                        projects, and resume sections using pdfplumber, pypdf, and regex patterns.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100">
+                    <div class="feature-icon-box bg-info-subtle text-info mb-3"><i class="bi bi-braces-asterisk"></i></div>
+                    <h5 class="fw-bold">NLP Text Preprocessing</h5>
+                    <p class="text-secondary small mb-0">
+                        Runs tokenization, NLTK stop-word removal, lemmatization, keyword &amp; bigram extraction,
+                        plus technical skill proficiency scoring across 9 skill domains.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100">
+                    <div class="feature-icon-box bg-success-subtle text-success mb-3"><i class="bi bi-graph-up-arrow"></i></div>
+                    <h5 class="fw-bold">TF-IDF &amp; Cosine Matching</h5>
+                    <p class="text-secondary small mb-0">
+                        Vectorizes resume and job descriptions with TF-IDF n-grams and computes Cosine Similarity
+                        alongside skill, education, experience, project, and certification weights.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100">
+                    <div class="feature-icon-box bg-warning-subtle text-warning mb-3"><i class="bi bi-robot"></i></div>
+                    <h5 class="fw-bold">ML Job Role Classifier</h5>
+                    <p class="text-secondary small mb-0">
+                        A trained Scikit-learn Logistic Regression pipeline predicts your top-3 best-fit job categories
+                        with probability confidence scores directly from your resume content.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100">
+                    <div class="feature-icon-box bg-danger-subtle text-danger mb-3"><i class="bi bi-diagram-3-fill"></i></div>
+                    <h5 class="fw-bold">Actionable Skill Gap Analysis</h5>
+                    <p class="text-secondary small mb-0">
+                        Compares your profile against any target role to highlight existing skills, missing required skills,
+                        skills to deepen, and curated learning steps.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100">
+                    <div class="feature-icon-box bg-secondary-subtle text-dark mb-3"><i class="bi bi-bar-chart-line-fill"></i></div>
+                    <h5 class="fw-bold">Interactive Chart.js Dashboard</h5>
+                    <p class="text-secondary small mb-0">
+                        Visualize skill distribution, job compatibility rankings, existing vs. missing skills,
+                        and your full analysis history persisted in MySQL.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Workflow Section -->
+<section class="py-5 bg-white border-top border-bottom" id="workflow">
+    <div class="container py-2">
+        <div class="text-center mb-5">
+            <span class="badge bg-info-subtle text-info-emphasis px-3 py-2 rounded-pill fw-semibold mb-2">Application Workflow</span>
+            <h2 class="fw-bold">From PDF Upload to Career Roadmap in Seconds</h2>
+        </div>
+        <div class="row g-3">
+            {% set steps = [
+                ("1", "Create Account", "Register securely with hashed passwords and set up your candidate profile."),
+                ("2", "Upload PDF Resume", "Upload your resume PDF with strict file type, magic header, and size validation."),
+                ("3", "NLP Extraction", "Parse contact info, skills, education, work experience, certs, and projects."),
+                ("4", "ML Matching", "Compute TF-IDF Cosine Similarity and rank all active roles by compatibility."),
+                ("5", "Close Skill Gaps", "Inspect missing skills, learning suggestions, and interactive dashboard charts.")
+            ] %}
+            {% for num, title, desc in steps %}
+            <div class="col-md-6 col-lg">
+                <div class="workflow-step">
+                    <div class="step-badge mb-3">{{ num }}</div>
+                    <h6 class="fw-bold mb-2">{{ title }}</h6>
+                    <p class="text-secondary small mb-0">{{ desc }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Featured Job Roles -->
+<section class="py-5" id="roles">
+    <div class="container py-2">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+            <div>
+                <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-semibold mb-2">Job Database</span>
+                <h2 class="fw-bold mb-1">Explore Screened Roles</h2>
+                <p class="text-secondary mb-0">Showing 6 of {{ total_jobs }} roles across {{ total_categories }} career categories stored in the database.</p>
+            </div>
+            {% if not current_user %}
+                <a href="{{ url_for('register') }}" class="btn btn-outline-primary fw-semibold">Register to See Your Scores</a>
+            {% endif %}
+        </div>
+        <div class="row g-4">
+            {% for job in jobs %}
+            <div class="col-md-6 col-lg-4">
+                <div class="ui-card ui-card-hover p-4 h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge bg-light text-secondary border">{{ job.category }}</span>
+                        <span class="text-muted small">{{ job.experience_level }}</span>
+                    </div>
+                    <h5 class="fw-bold mb-2">{{ job.role_name }}</h5>
+                    <p class="text-secondary small mb-3 flex-grow-1">{{ job.description[:130] }}...</p>
+                    <div class="mb-2">
+                        {% for sk in job.required_skills[:5] %}
+                            <span class="skill-chip skill-chip-primary">{{ sk }}</span>
+                        {% endfor %}
+                    </div>
+                    <div class="pt-2 mt-auto border-top d-flex justify-content-between align-items-center small text-muted">
+                        <span><i class="bi bi-geo-alt me-1"></i>{{ job.location }}</span>
+                        <span class="fw-semibold text-dark">{{ job.salary_range }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- Sample Resumes Quick Try -->
+{% if samples %}
+<section class="py-5 bg-white border-top">
+    <div class="container">
+        <div class="ui-card p-4 p-lg-5" style="background: linear-gradient(135deg, #0f172a, #1e293b); color: #ffffff;">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-5">
+                    <h3 class="fw-bold mb-2">Ready to Test Right Away?</h3>
+                    <p class="text-white-50 mb-0">
+                        Download any of our included sample PDF resumes and upload it after signing in to see live NLP extraction, matching scores, and skill gap charts.
+                    </p>
+                </div>
+                <div class="col-lg-7">
+                    <div class="row g-2">
+                        {% for s in samples %}
+                        <div class="col-md-4">
+                            <a href="{{ url_for('download_sample', filename=s.filename) }}" class="btn btn-outline-light w-100 h-100 text-start p-3 rounded-3">
+                                <div class="d-flex align-items-center gap-2 fw-semibold small mb-1">
+                                    <i class="bi bi-file-earmark-arrow-down-fill text-info"></i>
+                                    <span class="text-truncate">{{ s.title }}</span>
+                                </div>
+                                <div class="text-white-50" style="font-size: 0.72rem;">{{ s.size_kb }} KB &bull; PDF</div>
+                            </a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

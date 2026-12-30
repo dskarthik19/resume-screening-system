@@ -1,0 +1,25 @@
+# Core Web Framework
+Flask>=3.0.0
+Werkzeug>=3.0.0
+python-dotenv>=1.0.0
+
+# Database (MySQL + SQLAlchemy ORM)
+SQLAlchemy>=2.0.0
+PyMySQL>=1.1.0
+# Optional alternative MySQL driver:
+# mysql-connector-python>=8.4.0
+
+# PDF Parsing & Generation
+pdfplumber>=0.11.0
+pypdf>=4.2.0
+reportlab>=4.2.0
+
+# NLP & Machine Learning
+nltk>=3.8.1
+scikit-learn>=1.5.0
+numpy>=1.26.0
+pandas>=2.2.0
+joblib>=1.4.0
+
+# Testing
+pytest>=8.0.0

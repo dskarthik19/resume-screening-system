@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}{{ job.role_name }} — Job Details{% endblock %}
+{% block page_title %}{{ job.role_name }}{% endblock %}
+{% block page_subtitle %}{{ job.category }} &bull; {{ job.location }} &bull; {{ job.employment_type }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('recommendations', resume_id=resume_id) if resume_id else url_for('recommendations') }}" class="btn btn-sm btn-light border">
+        <i class="bi bi-arrow-left me-1"></i>Back to Recommendations
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="ui-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <span class="badge bg-primary-subtle text-primary">{{ job.category }}</span>
+                        <span class="badge bg-light text-dark border">{{ job.experience_level }}</span>
+                        <span class="badge bg-light text-dark border">{{ job.employment_type }}</span>
+                    </div>
+                    <h3 class="fw-bold mb-1">{{ job.role_name }}</h3>
+                    <div class="text-muted small">
+                        <i class="bi bi-geo-alt me-1"></i>{{ job.location }} &bull;
+                        <i class="bi bi-cash-stack ms-2 me-1"></i>{{ job.salary_range }}
+                    </div>
+                </div>
+                {% if match %}
+                <span class="score-pill {% if match.overall_score >= 75 %}score-pill-high{% elif match.overall_score >= 55 %}score-pill-mid{% elif match.overall_score >= 40 %}score-pill-warn{% else %}score-pill-low{% endif %} fs-6">
+                    {{ match.overall_score }}% Match
+                </span>
+                {% endif %}
+            </div>
+
+            <h6 class="fw-bold mt-4 mb-2">Role Overview</h6>
+            <p class="text-secondary">{{ job.description }}</p>
+
+            {% if responsibilities_list %}
+            <h6 class="fw-bold mt-4 mb-2">Key Responsibilities</h6>
+            <ul class="text-secondary small vstack gap-2 ps-3 mb-0">
+                {% for item in responsibilities_list %}
+                    <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+
+        <div class="ui-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Required &amp; Preferred Skills</h5>
+            <div class="mb-4">
+                <div class="small fw-bold text-uppercase text-muted mb-2">Required Technical Skills ({{ job.required_skills|length }})</div>
+                {% for sk in job.required_skills %}
+                    {% set matched = sk|lower in candidate_skills_lower %}
+                    <span class="skill-chip {% if matched %}skill-chip-matched{% else %}skill-chip-missing{% endif %}">
+                        <i class="bi {% if matched %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %}"></i>{{ sk }}
+                    </span>
+                {% endfor %}
+            </div>
+            <div>
+                <div class="small fw-bold text-uppercase text-muted mb-2">Preferred / Bonus Skills ({{ job.preferred_skills|length }})</div>
+                {% for sk in job.preferred_skills %}
+                    {% set matched = sk|lower in candidate_skills_lower %}
+                    <span class="skill-chip {% if matched %}skill-chip-matched{% else %}skill-chip-neutral{% endif %}">
+                        <i class="bi {% if matched %}bi-check-circle-fill{% else %}bi-plus-circle{% endif %}"></i>{{ sk }}
+                    </span>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="ui-card p-4">
+            <h5 class="fw-bold mb-3">Eligibility Criteria</h5>
+            <div class="row g-3 small mb-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="text-muted fw-semibold mb-1">Minimum Education</div>
+                        <div class="fw-bold text-dark">{{ job.min_education }}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="text-muted fw-semibold mb-1">Minimum Experience</div>
+                        <div class="fw-bold text-dark">{{ job.min_experience_years }} year(s)</div>
+                    </div>
+                </div>
+            </div>
+            <p class="small text-secondary mb-0">{{ job.eligibility_criteria }}</p>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        {% if match %}
+        <div class="ui-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Your Compatibility Breakdown</h5>
+            <div class="text-center mb-3">
+                {% set ring_color = '#10b981' if match.overall_score >= 75 else ('#4f46e5' if match.overall_score >= 55 else '#f59e0b') %}
+                <div class="radial-score mx-auto mb-2" style="--score: {{ match.overall_score }}; --ring-color: {{ ring_color }};">
+                    <span class="radial-score-text">{{ match.overall_score }}%</span>
+                </div>
+                <span class="badge bg-light text-dark border">{{ match.eligibility_status }}</span>
+            </div>
+
+            <div class="vstack gap-2 small mb-3">
+                {% set factors = [
+                    ("Required & Preferred Skills", match.skill_match_score, "42% weight"),
+                    ("TF-IDF Cosine Similarity", match.tfidf_cosine_score, "28% weight"),
+                    ("Education Alignment", match.education_score, "10% weight"),
+                    ("Experience Alignment", match.experience_score, "10% weight"),
+                    ("Projects Relevance", match.project_score, "5% weight"),
+                    ("Certifications Relevance", match.certification_score, "5% weight")
+                ] %}
+                {% for name, val, weight in factors %}
+                <div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-medium">{{ name }} <small class="text-muted">({{ weight }})</small></span>
+                        <strong>{{ val }}%</strong>
+                    </div>
+                    <div class="score-bar" style="height: 7px;">
+                        <div class="h-100 {% if val >= 75 %}score-fill-high{% elif val >= 50 %}score-fill-mid{% else %}score-fill-warn{% endif %}" style="width: {{ val }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border small text-secondary mb-3">
+                <div class="fw-semibold text-dark mb-1">Match Explanation</div>
+                {{ match.explanation }}
+                <div class="mt-2">Raw Cosine Value: <code>{{ match.raw_cosine_similarity }}</code></div>
+            </div>
+
+            {% if match.matched_keywords %}
+            <div class="mb-3">
+                <div class="small fw-bold text-muted text-uppercase mb-1">Matched TF-IDF Terms</div>
+                {% for kw in match.matched_keywords %}
+                    <span class="skill-chip skill-chip-primary" style="font-size: 0.72rem; padding: 0.2rem 0.5rem;">{{ kw }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <a href="{{ url_for('skill_gap', resume_id=resume_id, job_role_id=job.id) }}" class="btn btn-primary-brand w-100">
+                <i class="bi bi-diagram-3 me-2"></i>Run Skill Gap Analysis
+            </a>
+        </div>
+        {% else %}
+        <div class="ui-card p-4 text-center">
+            <i class="bi bi-cloud-arrow-up fs-1 text-primary mb-2 d-block"></i>
+            <h6 class="fw-bold">See Your Personal Match Score</h6>
+            <p class="text-muted small mb-3">Upload a PDF resume to compare your skills and keywords against {{ job.role_name }}.</p>
+            <a href="{{ url_for('upload_resume') }}" class="btn btn-primary-brand btn-sm w-100">Upload Resume</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
